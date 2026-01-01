@@ -1,5 +1,6 @@
 using UnityEngine;
 using Unity.Cinemachine;
+using UnityEngine.InputSystem;
 
 public class CameraTransition : MonoBehaviour
 {
@@ -8,32 +9,31 @@ public class CameraTransition : MonoBehaviour
     public Transform isometricView;
     public Transform deskView;
     public float smoothTime = 2f;
-    public float firstPersonViewOrthographicSize = 2f;
+    public GameObject player;
+    public GameObject isometricUI;
+    public GameObject firstPersonUI;
     [Header("Dynamic")]
-    public float isometricViewOrthographicSize;
     public CinemachineCamera cinemachineCamera;
     public bool isFirstPerson = false;
     public Vector3 velocity = Vector3.zero;
+    public GameObject currentPlayer;
 
     void Start() {
         cinemachineCamera = GetComponent<CinemachineCamera>();
-        isometricViewOrthographicSize = cinemachineCamera.Lens.OrthographicSize;
     }
 
     void Update() {
         // Determine the target position and rotation based on the current view
-        Vector3 targetPosition;
+        //Vector3 targetPosition;
         Quaternion targetRotation;
 
         if (isFirstPerson) {
-            targetPosition = deskView.position;
+            //targetPosition = deskView.position;
             targetRotation = deskView.rotation;
-            cinemachineCamera.Lens.OrthographicSize = Mathf.Lerp(cinemachineCamera.Lens.OrthographicSize, firstPersonViewOrthographicSize, Time.deltaTime * smoothTime);
             cinemachineCamera.Follow = deskView;
         } else {
-            targetPosition = isometricView.position;
+            //targetPosition = isometricView.position;
             targetRotation = isometricView.rotation;
-            cinemachineCamera.Lens.OrthographicSize = Mathf.Lerp(cinemachineCamera.Lens.OrthographicSize, isometricViewOrthographicSize, Time.deltaTime * smoothTime);
             cinemachineCamera.Follow = isometricView;
         }
 
@@ -43,9 +43,24 @@ public class CameraTransition : MonoBehaviour
 
         // Alternatively, use Lerp for position
         //transform.position = Vector3.Lerp(transform.position, targetPosition, Time.deltaTime / smoothTime);
+
+        if (Keyboard.current.escapeKey.wasPressedThisFrame && isFirstPerson) {
+            CameraSwitch();
+        }
     }
 
     public void CameraSwitch() {
         isFirstPerson = !isFirstPerson;
+        if (!isFirstPerson && currentPlayer != null) {
+            Destroy(currentPlayer);
+            firstPersonUI.SetActive(false);
+            isometricUI.SetActive(true);
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+        } else if (isFirstPerson && currentPlayer == null) {
+            currentPlayer = Instantiate(player, deskView.position, deskView.rotation);
+            firstPersonUI.SetActive(true);
+            isometricUI.SetActive(false);
+        }
     }
 }
