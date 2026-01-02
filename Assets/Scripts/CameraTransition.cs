@@ -1,51 +1,72 @@
+using System.Collections;
 using UnityEngine;
 using Unity.Cinemachine;
+using UnityEngine.InputSystem;
 
 public class CameraTransition : MonoBehaviour
 {
     // Code attributed to Google Gemini and GitHub Copilot
     [Header("Inscribed")]
-    public Transform isometricView;
-    public Transform deskView;
-    public float smoothTime = 2f;
-    public float firstPersonViewOrthographicSize = 2f;
+    public Transform deskView; // For spawning player
+    public float blendTime = 2f;
+    public GameObject player;
+    public GameObject isometricUI;
+    public GameObject firstPersonUI;
     [Header("Dynamic")]
-    public float isometricViewOrthographicSize;
-    public CinemachineCamera cinemachineCamera;
+    public CinemachineCamera isometricVirtualCamera;
+    public CinemachineCamera firstPersonVirtualCamera;
+    public Camera mainCamera;
+    public CinemachineBrain cinemachineBrain;
     public bool isFirstPerson = false;
-    public Vector3 velocity = Vector3.zero;
+    public GameObject currentPlayer;
 
     void Start() {
-        cinemachineCamera = GetComponent<CinemachineCamera>();
-        isometricViewOrthographicSize = cinemachineCamera.Lens.OrthographicSize;
+        isometricVirtualCamera = GetComponent<CinemachineCamera>();
+        cinemachineBrain = GetComponent<CinemachineBrain>();
+        mainCamera = Camera.main;
     }
 
     void Update() {
-        // Determine the target position and rotation based on the current view
-        Vector3 targetPosition;
-        Quaternion targetRotation;
-
-        if (isFirstPerson) {
-            targetPosition = deskView.position;
-            targetRotation = deskView.rotation;
-            cinemachineCamera.Lens.OrthographicSize = Mathf.Lerp(cinemachineCamera.Lens.OrthographicSize, firstPersonViewOrthographicSize, Time.deltaTime * smoothTime);
-            cinemachineCamera.Follow = deskView;
-        } else {
-            targetPosition = isometricView.position;
-            targetRotation = isometricView.rotation;
-            cinemachineCamera.Lens.OrthographicSize = Mathf.Lerp(cinemachineCamera.Lens.OrthographicSize, isometricViewOrthographicSize, Time.deltaTime * smoothTime);
-            cinemachineCamera.Follow = isometricView;
+        if (Keyboard.current.escapeKey.wasPressedThisFrame && isFirstPerson) {
+            CameraSwitch();
         }
-
-        // Smoothly move and rotate the camera
-        //transform.position = Vector3.SmoothDamp(transform.position, targetPosition, ref velocity, smoothTime);
-        transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, 1 - Mathf.Pow(0.001f, Time.deltaTime / smoothTime)); // Using Slerp for rotation
-
-        // Alternatively, use Lerp for position
-        //transform.position = Vector3.Lerp(transform.position, targetPosition, Time.deltaTime / smoothTime);
     }
 
     public void CameraSwitch() {
         isFirstPerson = !isFirstPerson;
+        if (!isFirstPerson) {
+            // Switch to isometric
+            isometricVirtualCamera.Priority = 10;
+            firstPersonVirtualCamera.Priority = 0;
+            mainCamera.orthographic = true;
+            // Delay UI and player destruction until after blend
+            currentPlayer.GetComponent<Player>().enabled = false;
+            StartCoroutine(DelayedIsometricSwitch());
+        } else {
+            // Switch to first person
+            if (currentPlayer == null) {
+                // Assuming deskView is the position for first person
+                currentPlayer = Instantiate(player, deskView.position, deskView.rotation);
+                firstPersonVirtualCamera = currentPlayer.GetComponentInChildren<CinemachineCamera>();
+                firstPersonVirtualCamera.Priority = 10;
+                isometricVirtualCamera.Priority = 0;
+                firstPersonVirtualCamera.LookAt = currentPlayer.transform;
+                firstPersonVirtualCamera.Follow = currentPlayer.transform;
+                mainCamera.orthographic = false;
+            }
+            firstPersonUI.SetActive(true);
+            isometricUI.SetActive(false);
+        }
+    }
+
+    IEnumerator DelayedIsometricSwitch() {
+        yield return new WaitForSeconds(blendTime);
+        if (currentPlayer != null) {
+            Destroy(currentPlayer);
+        }
+        firstPersonUI.SetActive(false);
+        isometricUI.SetActive(true);
+        Cursor.visible = true;
+        Cursor.lockState = CursorLockMode.None;
     }
 }
