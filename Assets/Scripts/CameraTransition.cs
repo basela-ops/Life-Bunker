@@ -7,7 +7,8 @@ public class CameraTransition : MonoBehaviour
 {
     // Code attributed to Google Gemini and GitHub Copilot
     [Header("Inscribed")]
-    public Transform deskView; // For spawning player
+    public Transform[] spawnPoints; // Array of possible spawn locations
+    public int selectedSpawnIndex = 0; // Index of the spawn point to use
     public float blendTime = 2f;
     public GameObject player;
     public GameObject isometricUI;
@@ -28,11 +29,19 @@ public class CameraTransition : MonoBehaviour
 
     void Update() {
         if (Keyboard.current.escapeKey.wasPressedThisFrame && isFirstPerson) {
-            CameraSwitch();
+            CameraSwitchPrivate();
         }
     }
 
-    public void CameraSwitch() {
+    public void CameraSwitch(int index) {
+        if (index >= 0 && index < spawnPoints.Length) {
+            selectedSpawnIndex = index;
+        }
+
+        CameraSwitchPrivate();
+    }
+
+    void CameraSwitchPrivate() {
         isFirstPerson = !isFirstPerson;
         if (!isFirstPerson) {
             // Switch to isometric
@@ -45,8 +54,9 @@ public class CameraTransition : MonoBehaviour
         } else {
             // Switch to first person
             if (currentPlayer == null) {
-                // Assuming deskView is the position for first person
-                currentPlayer = Instantiate(player, deskView.position, deskView.rotation);
+                // Instantiate player at the selected spawn point
+                Transform selectedSpawn = spawnPoints[selectedSpawnIndex];
+                currentPlayer = Instantiate(player, selectedSpawn.position, selectedSpawn.rotation);
                 firstPersonVirtualCamera = currentPlayer.GetComponentInChildren<CinemachineCamera>();
                 firstPersonVirtualCamera.Priority = 10;
                 isometricVirtualCamera.Priority = 0;
